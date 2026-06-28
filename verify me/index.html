@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VerifyMe - AI-Powered Document Authenticator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- jsPDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #050a14;
+            --bg-secondary: #0a1628;
+            --bg-card: rgba(15, 30, 55, 0.7);
+            --fg-primary: #f0f4f8;
+            --fg-secondary: #8899aa;
+            --accent: #00e5b0;
+            --accent-dim: rgba(0, 229, 176, 0.15);
+            --border: rgba(255, 255, 255, 0.08);
+            --danger: #ff4d6a;
+            --warning: #ffb84d;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-primary);
+            color: var(--fg-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, h4 {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+
+        /* Background Effects */
+        .bg-grid {
+            position: fixed;
+            inset: 0;
+            background-image: 
+                linear-gradient(rgba(0, 229, 176, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 229, 176, 0.03) 1px, transparent 1px);
+            background-size: 60px 60px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .bg-glow {
+            position: fixed;
+            width: 600px;
+            height: 600px;
+            border-radius: 50%;
+            filter: blur(120px);
+            opacity: 0.3;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .glow-1 {
+            top: -200px;
+            right: -100px;
+            background: radial-gradient(circle, var(--accent) 0%, transparent 70%);
+        }
+
+        .glow-2 {
+            bottom: -300px;
+            left: -200px;
+            background: radial-gradient(circle, #0066ff 0%, transparent 70%);
+            opacity: 0.2;
+        }
+
+        /* Navigation */
+        .nav-container {
+            backdrop-filter: blur(20px);
+            background: rgba(5, 10, 20, 0.8);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .nav-link {
+            position: relative;
+            color: var(--fg-secondary);
+            transition: color 0.3s ease;
+        }
+
+        .nav-link:hover,
+        .nav-link.active {
+            color: var(--accent);
+        }
+
+        .nav-link::after {
+            content: '';
+            position: absolute;
+            bottom: -4px;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background: var(--accent);
+            transition: width 0.3s ease;
+        }
+
+        .nav-link:hover::after,
+        .nav-link.active::after {
+            width: 100%;
+        }
+
+        /* Pages */
+        .page {
+            display: none;
+            min-height: calc(100vh - 72px);
+            padding-top: 80px;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.4s ease, transform 0.4s ease;
+        }
+
+        .page.active {
+            display: block;
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Hero Section */
+        .hero-badge {
+            background: var(--accent-dim);
+            border: 1px solid rgba(0, 229, 176, 0.3);
+            color: var(--accent);
+        }
+
+        .hero-title {
+            font-size: clamp(2.5rem, 8vw, 5rem);
+            font-weight: 700;
+            line-height: 1.05;
+            letter-spacing: -0.03em;
+        }
+
+        .hero-title span {
+            background: linear-gradient(135deg, var(--accent) 0%, #00b4d8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent) 0%, #00b4d8 100%);
+            color: var(--bg-primary);
+            font-weight: 600;
+            padding: 16px 32px;
+            border-radius: 12px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 24px rgba(0, 229, 176, 0.25);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-primary::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, transparent 0%, rgba(255,255,255,0.2) 100%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 32px rgba(0, 229, 176, 0.35);
+        }
+
+        .btn-primary:hover::before {
+            opacity: 1;
+        }
+
+        .btn-secondary {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--fg-primary);
+            padding: 16px 32px;
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--accent);
+            background: var(--accent-dim);
+        }
+
+        /* Feature Cards */
+        .feature-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 32px;
+            backdrop-filter: blur(10px);
+            transition: all 0.4s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .feature-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--accent), transparent);
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+
+        .feature-card:hover {
+            transform: translateY(-8px);
+            border-color: rgba(0, 229, 176, 0.3);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .feature-card:hover::before {
+            opacity: 1;
+        }
+
+        .feature-icon {
+            width: 56px;
+            height: 56px;
+            background: var(--accent-dim);
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        .feature-icon svg {
+            width: 28px;
+            height: 28px;
+            stroke: var(--accent);
+        }
+
+        /* Upload Zone */
+        .upload-zone {
+            border: 2px dashed var(--border);
+            border-radius: 20px;
+            padding: 60px 40px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            background: var(--bg-card);
+            backdrop-filter: blur(10px);
+        }
+
+        .upload-zone:hover,
+        .upload-zone.dragover {
+            border-color: var(--accent);
+            background: var(--accent-dim);
+        }
+
+        .upload-zone.dragover {
+            transform: scale(1.02);
+        }
+
+        .upload-icon {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto 24px;
+            background: var(--accent-dim);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .upload-icon svg {
+            width: 36px;
+            height: 36px;
+            stroke: var(--accent);
+        }
+
+        /* Processing Animation */
+        .processing-ring {
+            width: 120px;
+            height: 120px;
+            position: relative;
+        }
+
+        .processing-ring svg {
+            animation: rotate 2s linear infinite;
+        }
+
+        @keyframes rotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .processing-pulse {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            background: radial-gradient(circle, var(--accent) 0%, transparent 70%);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.3; }
+            50% { transform: scale(1.5); opacity: 0; }
+        }
+
+        .progress-bar {
+            height: 4px;
+            background: var(--bg-card);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent), #00b4d8);
+            border-radius: 2px;
+            transition: width 0.3s ease;
+        }
+
+        /* Result Card */
+        .result-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            overflow: hidden;
+            backdrop-filter: blur(10px);
+        }
+
+        .result-header {
+            background: linear-gradient(135deg, rgba(0, 229, 176, 0.1), rgba(0, 180, 216, 0.1));
+            padding: 32px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .verification-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 24px;
+            border-radius: 100px;
+            font-weight: 600;
+            font-size: 18px;
+        }
+
+        .verified {
+            background: rgba(0, 229, 176, 0.15);
+            color: var(--accent);
+            border: 1px solid rgba(0, 229, 176, 0.3);
+        }
+
+        .rejected {
+            background: rgba(255, 77, 106, 0.15);
+            color: var(--danger);
+            border: 1px solid rgba(255, 77, 106, 0.3);
+        }
+
+        .confidence-meter {
+            height: 8px;
+            background: var(--bg-secondary);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 1s ease-out;
+        }
+
+        /* Stats Grid */
+        .stat-item {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+            font-family: 'Space Grotesk', sans-serif;
+            color: var(--accent);
+        }
+
+        /* Dashboard Table */
+        .data-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            background: var(--bg-card);
+            border-radius: 16px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+
+        .data-table th {
+            background: rgba(0, 229, 176, 0.08);
+            padding: 16px 20px;
+            text-align: left;
+            font-weight: 600;
+            color: var(--fg-secondary);
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .data-table td {
+            padding: 16px 20px;
+            border-top: 1px solid var(--border);
+            transition: background 0.2s ease;
+        }
+
+        .data-table tr:hover td {
+            background: rgba(0, 229, 176, 0.03);
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 100px;
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        .status-verified {
+            background: rgba(0, 229, 176, 0.15);
+            color: var(--accent);
+        }
+
+        .status-pending {
+            background: rgba(255, 184, 77, 0.15);
+            color: var(--warning);
+        }
+
+        .status-rejected {
+            background: rgba(255, 77, 106, 0.15);
+            color: var(--danger);
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+
+        /* Floating Elements Animation */
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+
+        .float-animation {
+            animation: float 6s ease-in-out infinite;
+        }
+
+        .float-delayed {
+            animation: float 6s ease-in-out infinite;
+            animation-delay: -3s;
+        }
+
+        /* Reveal Animation */
+        .reveal {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: opacity 0.6s ease, transform 0.6s ease;
+        }
+
+        .reveal.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Reduced Motion */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+
+        /* Focus States */
+        button:focus-visible,
+        a:focus-visible,
+        input:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-secondary);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--fg-secondary);
+        }
+
+        /* Mobile Menu */
+        .mobile-menu {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(5, 10, 20, 0.98);
+            z-index: 100;
+            padding: 80px 24px;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .mobile-menu.open {
+            display: flex;
+        }
+
+        .hamburger {
+            display: none;
+            flex-direction: column;
+            gap: 5px;
+            cursor: pointer;
+            z-index: 101;
+        }
+
+        .hamburger span {
+            width: 24px;
+            height: 2px;
+            background: var(--fg-primary);
+            transition: all 0.3s ease;
+        }
+
+        @media (max-width: 768px) {
+            .desktop-nav {
+                display: none;
+            }
+            .hamburger {
+                display: flex;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Background Effects -->
+    <div class="bg-grid"></div>
+    <div class="bg-glow glow-1"></div>
+    <div class="bg-glow glow-2"></div>
+
+    <!-- Navigation -->
+    <nav class="nav-container fixed top-0 left-0 right-0 z-50">
+        <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+            <a href="#" onclick="showPage('home')" class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#00e5b0] to-[#00b4d8] flex items-center justify-center">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#050a14" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 11l3 3L22 4"/>
+                        <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+                    </svg>
+                </div>
+                <span class="text-xl font-bold font-['Space_Grotesk']">VerifyMe</span>
+            </a>
+
+            <div class="desktop-nav flex items-center gap-8">
+                <button onclick="showPage('home')" class="nav-link active" data-nav="home">Home</button>
+                <button onclick="showPage('upload')" class="nav-link" data-nav="upload">Upload</button>
+                <button onclick="showPage('dashboard')" class="nav-link" data-nav="dashboard">Dashboard</button>
+            </div>
+
+            <div class="hamburger" onclick="toggleMobileMenu()" aria-label="Toggle menu">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Mobile Menu -->
+    <div class="mobile-menu" id="mobileMenu">
+        <button onclick="showPage('home'); toggleMobileMenu();" class="text-2xl font-semibold">Home</button>
+        <button onclick="showPage('upload'); toggleMobileMenu();" class="text-2xl font-semibold">Upload</button>
+        <button onclick="showPage('dashboard'); toggleMobileMenu();" class="text-2xl font-semibold">Dashboard</button>
+    </div>
+
+    <!-- Home Page -->
+    <main id="home" class="page active">
+        <section class="max-w-7xl mx-auto px-6 pt-20 pb-32 relative">
+            <!-- Hero Section -->
+            <div class="text-center max-w-4xl mx-auto mb-24 reveal">
+                <div class="hero-badge inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium mb-8">
+                    <span class="w-2 h-2 rounded-full bg-[#00e5b0] animate-pulse"></span>
+                    AI-Powered Authentication System
+                </div>
+                
+                <h1 class="hero-title mb-6">
+                    Verify Documents<br><span>Instantly & Securely</span>
+                </h1>
+                
+                <p class="text-lg md:text-xl text-[#8899aa] max-w-2xl mx-auto mb-10 leading-relaxed">
+                    Advanced AI technology authenticates your documents in seconds. 
+                    Protect against fraud with enterprise-grade security.
+                </p>
+                
+                <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                    <button onclick="showPage('upload')" class="btn-primary">
+                        Start Verification
+                        <svg class="inline-block ml-2 w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                            <polyline points="12 5 19 12 12 19"></polyline>
+                        </svg>
+                    </button>
+                    <button onclick="showPage('dashboard')" class="btn-secondary">View Dashboard</button>
+                </div>
+            </div>
+
+            <!-- Features Grid -->
+            <div class="grid md:grid-cols-3 gap-6 mb-24">
+                <div class="feature-card reveal" style="transition-delay: 0.1s;">
+                    <div class="feature-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <polyline points="12 6 12 12 16 14"></polyline>
+                        </svg>
+                    </div>
+                    <h3 class="text-xl font-bold mb-3">Lightning Fast</h3>
+                    <p class="text-[#8899aa] leading-relaxed">Process documents in under 3 seconds with our optimized AI pipeline.</p>
+                </div>
+
+                <div class="feature-card reveal" style="transition-delay: 0.2s;">
+                    <div class="feature-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                            <path d="M7 11V7a5 5 0 0110 0v4"></path>
+                        </svg>
+                    </div>
+                    <h3 class="text-xl font-bold mb-3">Bank-Level Security</h3>
+                    <p class="text-[#8899aa] leading-relaxed">256-bit encryption ensures your documents remain completely secure.</p>
+                </div>
+
+                <div class="feature-card reveal" style="transition-delay: 0.3s;">
+                    <div class="feature-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                            <polyline points="9 12 11 14 15 10"></polyline>
+                        </svg>
+                    </div>
+                    <h3 class="text-xl font-bold mb-3">99.7% Accuracy</h3>
+                    <p class="text-[#8899aa] leading-relaxed">Trained on millions of documents for unmatched detection precision.</p>
+                </div>
+            </div>
+
+            <!-- Stats Section -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 reveal">
+                <div class="stat-item">
+                    <div class="stat-value">2.4M+</div>
+                    <div class="text-[#8899aa] text-sm mt-1">Documents Verified</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value">99.7%</div>
+                    <div class="text-[#8899aa] text-sm mt-1">Accuracy Rate</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value">&lt;3s</div>
+                    <div class="text-[#8899aa] text-sm mt-1">Avg. Process Time</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value">150+</div>
+                    <div class="text-[#8899aa] text-sm mt-1">Enterprise Clients</div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Upload Page -->
+    <main id="upload" class="page">
+        <section class="max-w-3xl mx-auto px-6 pt-12 pb-20">
+            <div class="text-center mb-12 reveal">
+                <h2 class="text-3xl md:text-4xl font-bold mb-4">Upload Your Document</h2>
+                <p class="text-[#8899aa]">Support for PDF, JPG, PNG files up to 10MB</p>
+            </div>
+
+            <div class="upload-zone reveal" id="uploadZone" role="button" tabindex="0" aria-label="Upload document area">
+                <input type="file" id="fileInput" class="hidden" accept=".pdf,.jpg,.jpeg,.png">
+                <div class="upload-icon float-animation">
+                    <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"></path>
+                        <polyline points="17 8 12 3 7 8"></polyline>
+                        <line x1="12" y1="3" x2="12" y2="15"></line>
+                    </svg>
+                </div>
+                <h3 class="text-xl font-semibold mb-2">Drag and drop your file here</h3>
+                <p class="text-[#8899aa] mb-6">or click to browse</p>
+                <span class="inline-block px-4 py-2 rounded-lg bg-[rgba(0,229,176,0.1)] text-[#00e5b0] text-sm font-medium">
+                    Supported: PDF, JPG, PNG
+                </span>
+            </div>
+
+            <!-- File Preview -->
+            <div id="filePreview" class="mt-8 hidden reveal">
+                <div class="result-card p-6">
+                    <div class="flex items-center gap-4">
+                        <div class="w-14 h-14 rounded-xl bg-[rgba(0,229,176,0.15)] flex items-center justify-center">
+                            <svg class="w-7 h-7 text-[#00e5b0]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"></path>
+                                <polyline points="14 2 14 8 20 8"></polyline>
+                            </svg>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p id="fileName" class="font-semibold truncate">document.pdf</p>
+                            <p id="fileSize" class="text-sm text-[#8899aa]">2.4 MB</p>
+                        </div>
+                        <button onclick="removeFile()" class="p-2 hover:bg-[rgba(255,77,106,0.1)] rounded-lg transition-colors" aria-label="Remove file">
+                            <svg class="w-5 h-5 text-[#ff4d6a]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                        </button>
+                    </div>
+                    <button onclick="startProcessing()" class="btn-primary w-full mt-6">
+                        Verify Document
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Processing Page -->
+    <main id="processing" class="page">
+        <section class="min-h-screen flex flex-col items-center justify-center px-6">
+            <div class="text-center">
+                <div class="processing-ring mx-auto mb-8">
+                    <div class="processing-pulse"></div>
+                    <svg width="120" height="120" viewBox="0 0 120 120">
+                        <circle cx="60" cy="60" r="54" fill="none" stroke="rgba(0,229,176,0.1)" stroke-width="8"/>
+                        <circle cx="60" cy="60" r="54" fill="none" stroke="#00e5b0" stroke-width="8" 
+                                stroke-dasharray="339.292" stroke-dashoffset="113" 
+                                stroke-linecap="round"
+                                style="transform-origin: center;"/>
+                    </svg>
+                    <div class="absolute inset-0 flex items-center justify-center">
+                        <svg class="w-10 h-10 text-[#00e5b0]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M9 11l3 3L22 4"/>
+                            <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+                        </svg>
+                    </div>
+                </div>
+
+                <h2 class="text-2xl font-bold mb-3">Analyzing Document</h2>
+                <p id="processingStatus" class="text-[#8899aa] mb-8">Initializing AI engine...</p>
+
+                <div class="max-w-md mx-auto">
+                    <div class="progress-bar">
+                        <div id="progressFill" class="progress-fill" style="width: 0%"></div>
+                    </div>
+                    <div class="flex justify-between mt-3 text-sm text-[#8899aa]">
+                        <span>Progress</span>
+                        <span id="progressPercent">0%</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Result Page -->
+    <main id="result" class="page">
+        <section class="max-w-3xl mx-auto px-6 pt-12 pb-20">
+            <div class="result-card reveal">
+                <div class="result-header text-center">
+                    <div id="verificationBadge" class="verification-badge verified">
+                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 11.08V12a10 10 0 11-5.93-9.14"></path>
+                            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                        </svg>
+                        <span id="badgeText">VERIFIED</span>
+                    </div>
+                    <p class="text-[#8899aa] mt-4">Document authentication completed successfully</p>
+                </div>
+
+                <div class="p-8">
+                    <!-- Document Info -->
+                    <div class="grid sm:grid-cols-2 gap-6 mb-8">
+                        <div class="space-y-4">
+                            <div>
+                                <label class="text-xs uppercase tracking-wider text-[#8899aa] block mb-1">Full Name</label>
+                                <p id="resultName" class="font-semibold text-lg">Sithara Sewwandi</p>
+                            </div>
+                            <div>
+                                <label class="text-xs uppercase tracking-wider text-[#8899aa] block mb-1">Document ID</label>
+                                <p id="resultId" class="font-mono text-lg">ICT445</p>
+                            </div>
+                        </div>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="text-xs uppercase tracking-wider text-[#8899aa] block mb-1">Verification Date</label>
+                                <p id="resultDate" class="font-semibold text-lg">2025-05-01</p>
+                            </div>
+                            <div>
+                                <label class="text-xs uppercase tracking-wider text-[#8899aa] block mb-1">Confidence Score</label>
+                                <div class="flex items-center gap-3">
+                                    <div class="confidence-meter flex-1">
+                                        <div id="confidenceFill" class="confidence-fill bg-gradient-to-r from-[#00e5b0] to-[#00b4d8]" style="width: 97%"></div>
+                                    </div>
+                                    <span id="confidenceValue" class="font-bold text-[#00e5b0]">97%</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Analysis Details -->
+                    <div class="bg-[var(--bg-secondary)] rounded-xl p-6 mb-8">
+                        <h4 class="font-semibold mb-4 flex items-center gap-2">
+                            <svg class="w-5 h-5 text-[#00e5b0]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                            </svg>
+                            Analysis Details
+                        </h4>
+                        <ul class="space-y-3 text-sm">
+                            <li class="flex items-center gap-3">
+                                <span class="w-5 h-5 rounded-full bg-[rgba(0,229,176,0.2)] flex items-center justify-center">
+                                    <svg class="w-3 h-3 text-[#00e5b0]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="20 6 9 17 4 12"></polyline>
+                                    </svg>
+                                </span>
+                                Digital signature validated
+                            </li>
+                            <li class="flex items-center gap-3">
+                                <span class="w-5 h-5 rounded-full bg-[rgba(0,229,176,0.2)] flex items-center justify-center">
+                                    <svg class="w-3 h-3 text-[#00e5b0]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="20 6 9 17 4 12"></polyline>
+                                    </svg>
+                                </span>
+                                No tampering detected
+                            </li>
+                            <li class="flex items-center gap-3">
+                                <span class="w-5 h-5 rounded-full bg-[rgba(0,229,176,0.2)] flex items-center justify-center">
+                                    <svg class="w-3 h-3 text-[#00e5b0]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="20 6 9 17 4 12"></polyline>
+                                    </svg>
+                                </span>
+                                Issuer authority confirmed
+                            </li>
+                            <li class="flex items-center gap-3">
+                                <span class="w-5 h-5 rounded-full bg-[rgba(0,229,176,0.2)] flex items-center justify-center">
+                                    <svg class="w-3 h-3 text-[#00e5b0]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="20 6 9 17 4 12"></polyline>
+                                    </svg>
+                                </span>
+                                Expiration date valid
+                            </li>
+                        </ul>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="flex flex-col sm:flex-row gap-4">
+                        <button onclick="showPage('upload')" class="btn-primary flex-1">
+                            Verify Another Document
+                        </button>
+                        <button onclick="downloadReport()" class="btn-secondary flex-1">
+                            Download Report
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Dashboard Page -->
+    <main id="dashboard" class="page">
+        <section class="max-w-7xl mx-auto px-6 pt-12 pb-20">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 reveal">
+                <div>
+                    <h2 class="text-3xl font-bold mb-2">Verification Dashboard</h2>
+                    <p class="text-[#8899aa]">Track and manage all document verifications</p>
+                </div>
+                <button onclick="showPage('upload')" class="btn-primary">
+                    New Verification
+                    <svg class="inline-block ml-2 w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Dashboard Stats -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8 reveal">
+                <div class="stat-item">
+                    <div class="stat-value">1,247</div>
+                    <div class="text-[#8899aa] text-sm mt-1">Total Verifications</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value text-[#00e5b0]">1,198</div>
+                    <div class="text-[#8899aa] text-sm mt-1">Verified</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value text-[#ffb84d]">38</div>
+                    <div class="text-[#8899aa] text-sm mt-1">Pending</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value text-[#ff4d6a]">11</div>
+                    <div class="text-[#8899aa] text-sm mt-1">Rejected</div>
+                </div>
+            </div>
+
+            <!-- Data Table -->
+            <div class="overflow-x-auto reveal">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>ID Number</th>
+                            <th>Date</th>
+                            <th>Type</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dashboardTable">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const DB_KEY = "verifyme_db";
+
+        /* =========================
+        SAMPLE DATA
+        ========================= */
+        const dashboardData = [
+            { name: 'Sithara Sewwandi', id: 'ICT445', date: '2025-05-01', type: 'ID Card', status: 'verified' },
+            { name: 'John Mitchell', id: 'EMP7821', date: '2025-04-30', type: 'Certificate', status: 'verified' }, 
+        ];
+
+        /* =========================
+        INIT LOCAL DB
+        ========================= */
+        document.addEventListener("DOMContentLoaded", () => {
+            if (!localStorage.getItem(DB_KEY)) {
+                saveDB(dashboardData);
+            }
+
+            populateDashboard();
+
+            document.querySelectorAll('#home .reveal').forEach((el, i) => {
+                setTimeout(() => el.classList.add('visible'), i * 150 + 200);
+            });
+
+            document.querySelectorAll('.reveal').forEach(el => {
+                observer.observe(el);
+            });
+        });
+
+        /* =========================
+        DASHBOARD
+        ========================= */
+        function populateDashboard() {
+            const tbody = document.getElementById('dashboardTable');
+            if (!tbody) return;
+
+            const data = getDB();
+
+            tbody.innerHTML = data.map(item => `
+                <tr>
+                    <td class="font-medium">${item.name}</td>
+                    <td class="font-mono text-[#8899aa]">${item.id}</td>
+                    <td>${item.date}</td>
+                    <td>${item.type}</td>
+                    <td>
+                        <span class="status-badge status-${item.status}">
+                            <span class="status-dot"></span>
+                            ${item.status}
+                        </span>
+                    </td>
+                    <td>
+                        <button onclick="viewDetails('${item.id}')" class="text-[#00e5b0] hover:underline text-sm font-medium">
+                            View
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        /* =========================
+        PAGE NAVIGATION
+        ========================= */
+        function showPage(pageId) {
+            document.querySelectorAll('.page').forEach(page => {
+                page.classList.remove('active');
+            });
+
+            const targetPage = document.getElementById(pageId);
+            if (!targetPage) return;
+
+            targetPage.classList.add('active');
+
+            setTimeout(() => {
+                targetPage.querySelectorAll('.reveal').forEach((el, i) => {
+                    setTimeout(() => el.classList.add('visible'), i * 100);
+                });
+            }, 100);
+
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.classList.remove('active');
+                if (link.dataset.nav === pageId) {
+                    link.classList.add('active');
+                }
+            });
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        /* =========================
+        MOBILE MENU
+        ========================= */
+        function toggleMobileMenu() {
+            const menu = document.getElementById('mobileMenu');
+            if (menu) menu.classList.toggle('open');
+        }
+
+        /* =========================
+        FILE UPLOAD HANDLING
+        ========================= */
+        const uploadZone = document.getElementById('uploadZone');
+        const fileInput = document.getElementById('fileInput');
+        const filePreview = document.getElementById('filePreview');
+
+        if (uploadZone && fileInput && filePreview) {
+            uploadZone.addEventListener('click', () => fileInput.click());
+
+            uploadZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadZone.classList.add('dragover');
+            });
+
+            uploadZone.addEventListener('dragleave', () => {
+                uploadZone.classList.remove('dragover');
+            });
+
+            uploadZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadZone.classList.remove('dragover');
+                if (e.dataTransfer.files.length > 0) {
+                    handleFile(e.dataTransfer.files[0]);
+                }
+            });
+
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    handleFile(e.target.files[0]);
+                }
+            });
+        }
+
+        function handleFile(file) {
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('fileSize').textContent = formatFileSize(file.size);
+
+            filePreview.classList.remove('hidden');
+            uploadZone.style.display = 'none';
+        }
+
+        function removeFile() {
+            fileInput.value = '';
+            filePreview.classList.add('hidden');
+            uploadZone.style.display = 'block';
+        }
+
+        function formatFileSize(bytes) {
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        //upload file
+        async function uploadFile(file) {
+            const formData = new FormData();
+            formData.append("file", file);
+
+            try {
+                const res = await fetch("http://localhost:5000/upload", {
+                    method: "POST",
+                    body: formData
+                });
+
+                if (!res.ok) {
+                    throw new Error("Upload failed with status " + res.status);
+                }
+
+                return await res.json();
+            } catch (err) {
+                console.error("Upload error:", err);
+                throw err;
+            }
+        }
+
+        /* =========================
+        PROCESSING + AI FLOW (FIXED)
+        ========================= */
+        async function startProcessing() {
+            const file = fileInput.files[0];
+            if (!file) return;
+
+            showPage('processing');
+
+            let progress = 0;
+            const progressFill = document.getElementById('progressFill');
+            const progressPercent = document.getElementById('progressPercent');
+
+            const interval = setInterval(() => {
+                progress += Math.random() * 10 + 5;
+                if (progress >= 100) progress = 100;
+
+                progressFill.style.width = progress + '%';
+                progressPercent.textContent = Math.round(progress) + '%';
+
+                if (progress >= 100) {
+                    clearInterval(interval);
+                    runPipeline(file);
+                }
+            }, 200);
+        }
+
+        /* =========================
+        MAIN PIPELINE (UPLOAD + AI + VERIFY)
+        ========================= */
+       async function runPipeline(file) {
+            try {
+                showPage('processing');
+
+                // 1. Upload to Azure Blob
+                const uploadResult = await uploadFile(file);
+
+                if (!uploadResult?.url) {
+                    throw new Error("Blob upload failed");
+                }
+
+                console.log("BLOB URL:", uploadResult.url);
+
+                // 2. Call verify API
+                const verifyRes = await fetch("http://localhost:5000/api/verify", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        blobUrl: uploadResult.url
+                    })
+                });
+
+                
+                const result = await verifyRes.json();
+                console.log("RESULT:", result);
+
+                if (!verifyRes.ok) {
+                    throw new Error(result.error || "Verify failed");
+                }
+
+                // 3. Save to dashboard DB
+                const db = getDB();
+                db.unshift(result);
+                saveDB(db);
+
+                populateDashboard();
+
+                // 4. Show result page
+                showResult(result);
+
+            } catch (err) {
+                console.error(err);
+                alert("Processing Failed: " + err.message);
+            }
+        }
+        
+        /* =========================
+        RESULT PAGE
+        ========================= */
+        function showResult(data = null) {
+
+            // =========================
+            // DEFAULT SAFE DATA
+            // =========================
+            if (!data) {
+                data = {
+                    name: "Unknown",
+                    id: "N/A",
+                    type: "Unknown",
+                    course: "",
+                    date: new Date().toISOString().split('T')[0],
+                    confidence: 0,
+                    status: "rejected"
+                };
+            }
+
+            // =========================
+            // SAFE UI BINDING
+            // =========================
+            document.getElementById('resultName').textContent = data.name || "Unknown";
+            document.getElementById('resultId').textContent = data.id || "N/A";
+            document.getElementById('resultDate').textContent = data.date || "-";
+
+            // =========================
+            // CONFIDENCE (SAFE)
+            // =========================
+            const confidence = Number(data.confidence) || 0;
+
+            document.getElementById('confidenceFill').style.width = confidence + '%';
+            document.getElementById('confidenceValue').textContent = confidence + '%';
+
+            // =========================
+            // BADGE STATUS
+            // =========================
+            const badge = document.getElementById('verificationBadge');
+            const badgeText = document.getElementById('badgeText');
+
+            const status = data.status || "rejected";
+
+            badge.className = 'verification-badge ' + status;
+
+            if (status === "verified") {
+                badgeText.textContent = "VERIFIED";
+            } 
+            else if (status === "pending") {
+                badgeText.textContent = "PENDING";
+            } 
+            else {
+                badgeText.textContent = "REJECTED";
+            }
+
+            // =========================
+            // OPTIONAL: SHOW EXTRA INFO (NIC / UNIVERSITY)
+            // =========================
+            console.log("Document Type:", data.type);
+
+            if (data.type === "University ID Card") {
+                console.log("Course:", data.course);
+            }
+
+            // =========================
+            // NAVIGATE TO RESULT PAGE
+            // =========================
+            showPage('result');
+        }
+
+        /* =========================
+        DOWNLOAD REPORT
+        ========================= */
+        async function downloadReport() {
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF("p", "mm", "a4");
+
+        const name = document.getElementById('resultName').textContent;
+        const id = document.getElementById('resultId').textContent;
+        const date = document.getElementById('resultDate').textContent;
+        const status = document.getElementById('badgeText').textContent;
+
+        const purpose = prompt("Purpose:") || "Academic Verification";
+
+        // =========================
+        // COLORS (UNIVERSITY STYLE)
+        // =========================
+        const primary = [0, 120, 120];
+        const dark = [30, 30, 30];
+
+        // =========================
+        // OUTER BORDER
+        // =========================
+        doc.setDrawColor(...primary);
+        doc.setLineWidth(1.2);
+        doc.rect(10, 10, 190, 277);
+
+        doc.setDrawColor(200);
+        doc.setLineWidth(0.5);
+        doc.rect(14, 14, 182, 269);
+
+        // =========================
+        // HEADER
+        // =========================
+        doc.setFillColor(...primary);
+        doc.rect(14, 14, 182, 32, "F");
+
+        doc.setFontSize(20);
+        doc.setTextColor(255);
+        doc.text("UNIVERSITY OF VERIFICATION", 105, 30, { align: "center" });
+
+        doc.setFontSize(11);
+        doc.text("Official Academic Status Certificate", 105, 38, { align: "center" });
+
+        // =========================
+        // TITLE
+        // =========================
+        doc.setTextColor(...dark);
+        doc.setFontSize(14);
+        doc.text("TO WHOM IT MAY CONCERN", 105, 60, { align: "center" });
+
+        // =========================
+        // STUDENT DETAILS
+        // =========================
+        doc.setFontSize(16);
+        doc.setTextColor(...primary);
+        doc.text(name, 105, 75, { align: "center" });
+
+        doc.setFontSize(12);
+        doc.setTextColor(60);
+        doc.text(`ID: ${id}`, 105, 85, { align: "center" });
+
+        // =========================
+        // VERIFIED STATUS
+        // =========================
+        const isVerified = status.toUpperCase().includes("VERIFIED");
+
+        doc.setFillColor(isVerified ? 0 : 200, isVerified ? 150 : 0, 120);
+        doc.roundedRect(80, 92, 50, 10, 3, 3, "F");
+
+        doc.setTextColor(255);
+        doc.setFontSize(12);
+        doc.text(status.toUpperCase(), 105, 99, { align: "center" });
+
+        // =========================
+        // OFFICIAL PARAGRAPH (YOUR TEXT)
+        // =========================
+        const paragraph =
+            "This is to certify that the above-named student is currently enrolled at the University and is actively pursuing their studies in the specified program. " +
+            "The student has been attending lectures and completing academic requirements as per university regulations. " +
+            "This certificate is issued upon request for the purpose of confirming the student's academic status.";
+
+        doc.setTextColor(50);
+        doc.setFontSize(11);
+
+        const splitText = doc.splitTextToSize(paragraph, 170);
+        doc.text(splitText, 20, 115);
+
+        // =========================
+        // PURPOSE + DATE BOX
+        // =========================
+        doc.setDrawColor(220);
+        doc.roundedRect(20, 175, 170, 25, 3, 3);
+
+        doc.setFontSize(11);
+        doc.setTextColor(60);
+        doc.text(`Purpose: ${purpose}`, 25, 185);
+        doc.text(`Date: ${date}`, 25, 195);
+
+        // =========================
+        // SIGNATURE
+        // =========================
+        doc.setDrawColor(100);
+        doc.line(20, 255, 80, 255);
+        doc.text("Registrar / Authorized Officer", 20, 262);
+
+        doc.line(120, 255, 180, 255);
+        doc.text("University Seal", 120, 262);
+
+        
+
+        // =========================
+        // SAVE FILE
+        // =========================
+        doc.save(`UNIVERSITY_CERTIFICATE_${id}.pdf`);
+    }
+        /* =========================
+        DATABASE HELPERS
+        ========================= */
+        function getDB() {
+            return JSON.parse(localStorage.getItem(DB_KEY)) || [];
+        }
+
+        function saveDB(data) {
+            localStorage.setItem(DB_KEY, JSON.stringify(data));
+        }
+
+        /* =========================
+        VIEW DETAILS
+        ========================= */
+        function viewDetails(id) {
+            const db = getDB();
+            const item = db.find(d => d.id === id);
+            if (item) showResult(item);
+        }
+
+        /* =========================
+        OBSERVER
+        ========================= */
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                }
+            });
+        });
+            
+       async function analyzeDocument(blobUrl) {
+
+            const poller = await client.beginAnalyzeDocument(
+                "prebuilt-document",
+                blobUrl
+            );
+
+            const result = await poller.pollUntilDone();
+
+            return result;
+        }
+
+        function extractData(result) {
+            return {
+                name: result.fields?.Name?.content || null,
+                id: result.fields?.ID?.content || null,
+                rawText: result.content
+            };
+        }
+
+        function verify(data) {
+            let confidence = 0;
+
+            if (data.name) confidence += 50;
+            if (data.id) confidence += 50;
+
+            return {
+                ...data,
+                confidence,
+                status: confidence >= 80 ? "verified" : "rejected"
+            };
+        }
+
+        async function extractText(blobUrl) {
+
+            const poller = await client.beginAnalyzeDocument(
+                "prebuilt-read",
+                blobUrl
+            );
+
+            const result = await poller.pollUntilDone();
+
+            return result.content; //  ONLY TEXT
+        }
+
+        function parseNIC(text) {
+
+            const nic = text.match(/\d{9}[vVxX]|\d{12}/);
+
+            let name = null;
+
+            const lines = text.split("\n");
+
+            for (let line of lines) {
+                if (line.toLowerCase().includes("name")) {
+                    name = line.replace(/name[:\-]/i, "").trim();
+                }
+            }
+
+            return {
+                name,
+                id: nic ? nic[0] : null,
+                type: "NIC"
+            };
+        }
+    </script>
+</body>
+</html>
